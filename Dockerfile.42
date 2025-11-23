@@ -1,0 +1,45 @@
+FROM ubuntu:22.04
+
+# 非対話モードに設定
+ENV DEBIAN_FRONTEND=noninteractive
+
+# マニュアルページがインストールされないようにする設定ファイルを削除
+RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes
+
+# ロケールの生成と設定
+RUN apt-get update && apt-get install -y locales && \
+    locale-gen en_US.UTF-8
+ENV LANG=en_US.UTF-8
+ENV LANGUAGE=en_US:en
+ENV LC_ALL=en_US.UTF-8
+
+# 1. 基本ツール、コンパイラ、Valgrind、Python、Manページのインストール
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    gcc-11 g++-11 \
+    clang-12 \
+    make \
+    git \
+    zsh \
+    binutils \
+    valgrind \
+    python3 \
+    python3-pip \
+    man-db \
+    manpages-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. GCCのバージョン設定 (gcc-11をデフォルトに設定)
+RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-11 100 --slave /usr/bin/g++ g++ /usr/bin/g++-11
+
+# 3. Clangのバージョン設定
+RUN update-alternatives --install /usr/bin/clang clang /usr/bin/clang-12 100 --slave /usr/bin/clang++ clang++ /usr/bin/clang++-12
+
+# 4. Norminette のインストール
+RUN pip3 install --no-cache-dir norminette
+
+# set_locale(get_env_locale()) の呼び出し行を削除して実行されないようにする
+RUN sed -i '/set_locale(get_env_locale())/d' /usr/local/lib/python3.*/dist-packages/norminette/i18n.py
+
+# 5. シェル設定
+CMD ["/bin/zsh"]

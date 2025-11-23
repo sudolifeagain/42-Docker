@@ -1,0 +1,24 @@
+services:
+  42env:
+    container_name: 42env
+    build:
+      context: .
+      dockerfile: Dockerfile.42
+
+    # ホスト側の ./projects フォルダを、コンテナ内の /workspace に共有
+    volumes:
+      - ./projects:/workspace
+
+    # 初期ディレクトリ
+    working_dir: /workspace
+
+    tty: true
+    stdin_open: true
+
+    hostname: 42machine
+
+    # デバッグ(GDB)やValgrindが正常に動作するためにセキュリティ制限を一部緩和
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
