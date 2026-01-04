@@ -27,6 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-pip \
     man-db \
     manpages-dev \
+    nano \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. GCCのバージョン設定 (gcc-11をデフォルトに設定)
