@@ -7,7 +7,7 @@ services:
 
     # ホスト側の ./projects フォルダを、コンテナ内の /workspace に共有
     volumes:
-      - ./projects:/workspace
+      - ${HOST_WORKSPACE_PATH}:/workspace
 
     # 初期ディレクトリ
     working_dir: /workspace
