@@ -4,8 +4,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.42
+      args:
+        GCC_VERSION: ${GCC_VERSION}
+        CLANG_VERSION: ${CLANG_VERSION}
+        GO_VERSION: ${GO_VERSION}
+        NODE_MAJOR_VERSION: ${NODE_MAJOR_VERSION}
 
-    # ホスト側の ./projects フォルダを、コンテナ内の /workspace に共有
+    # ホスト側のフォルダを、コンテナ内の /workspace に共有
     volumes:
       - ${HOST_WORKSPACE_PATH}:/workspace
 

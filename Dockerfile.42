@@ -3,6 +3,12 @@ FROM ubuntu:22.04
 # 非対話モードに設定
 ENV DEBIAN_FRONTEND=noninteractive
 
+# .env から渡されるビルド引数（バージョン一元管理）
+ARG GCC_VERSION=10
+ARG CLANG_VERSION=12
+ARG GO_VERSION=1.18.1
+ARG NODE_MAJOR_VERSION=0
+
 # manページを有効化（Ubuntu Dockerイメージのデフォルト除外設定を削除）
 RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes
 
@@ -13,42 +19,40 @@ ENV LANG=en_US.UTF-8
 ENV LANGUAGE=en_US:en
 ENV LC_ALL=en_US.UTF-8
 
-# 1. 基本ツール、コンパイラ、Valgrind、Python、Manページのインストール
+# =============================================================================
+# 1. 基本ツール・コンパイラ・開発ツール一括インストール
+# =============================================================================
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    gcc-11 g++-11 \
-    clang-12 \
+    gcc-${GCC_VERSION} g++-${GCC_VERSION} \
+    clang-${CLANG_VERSION} \
     make \
+    cmake \
+    valgrind \
+    nasm \
     git \
     zsh \
     binutils \
-    valgrind \
     python3 \
     python3-pip \
+    ruby \
+    php \
+    perl \
     man-db \
     manpages \
     manpages-dev \
     manpages-posix \
     manpages-posix-dev \
     nano \
-    && rm -rf /var/lib/apt/lists/*
-
-# =============================================================================
-# [OPTIONAL] 追加パッケージ - 不要な場合はこのセクションをコメントアウト
-# =============================================================================
-
-# 2. 追加システムパッケージ (curl, ca-certificates)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+    vim \
     curl \
+    wget \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # =============================================================================
-# [OPTIONAL] Go ランタイム - 不要な場合はこのセクションをコメントアウト
+# 2. Go ランタイム
 # =============================================================================
-
-# 3. Go 1.25.5 のインストール
-ENV GO_VERSION=1.25.5
 RUN curl -fsSL https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz -o /tmp/go.tar.gz && \
     tar -C /usr/local -xzf /tmp/go.tar.gz && \
     rm /tmp/go.tar.gz
@@ -57,27 +61,33 @@ ENV GOPATH="/root/go"
 ENV PATH="${GOPATH}/bin:${PATH}"
 
 # =============================================================================
-# [OPTIONAL] Node.js ランタイム - 不要な場合はこのセクションをコメントアウト
+# 3. Node.js (NODE_MAJOR_VERSION=0: システムデフォルト, それ以外: NodeSource)
 # =============================================================================
-
-# 4. Node.js 22.x と npm 10.x のインストール
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
-    apt-get install -y nodejs && \
-    rm -rf /var/lib/apt/lists/*
+RUN if [ "${NODE_MAJOR_VERSION}" = "0" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends nodejs npm; \
+    else \
+        curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR_VERSION}.x | bash - && \
+        apt-get install -y --no-install-recommends nodejs; \
+    fi && rm -rf /var/lib/apt/lists/*
 
 # =============================================================================
+# 4. コンパイラのデフォルトバージョン設定
+# =============================================================================
+RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-${GCC_VERSION} 100 \
+    --slave /usr/bin/g++ g++ /usr/bin/g++-${GCC_VERSION}
 
-# 5. GCCのバージョン設定 (gcc-11をデフォルトに設定)
-RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-11 100 --slave /usr/bin/g++ g++ /usr/bin/g++-11
+RUN update-alternatives --install /usr/bin/clang clang /usr/bin/clang-${CLANG_VERSION} 100 \
+    --slave /usr/bin/clang++ clang++ /usr/bin/clang++-${CLANG_VERSION}
 
-# 6. Clangのバージョン設定
-RUN update-alternatives --install /usr/bin/clang clang /usr/bin/clang-12 100 --slave /usr/bin/clang++ clang++ /usr/bin/clang++-12
-
-# 7. Norminette のインストール
+# =============================================================================
+# 5. Norminette (42 School コードスタイルチェッカー)
+# =============================================================================
 RUN pip3 install --no-cache-dir norminette
 
 # set_locale(get_env_locale()) の呼び出し行を削除して実行されないようにする
 RUN sed -i '/set_locale(get_env_locale())/d' /usr/local/lib/python3.*/dist-packages/norminette/i18n.py
 
-# 8. シェル設定
+# =============================================================================
+# 6. デフォルトシェル
+# =============================================================================
 CMD ["/bin/zsh"]
